@@ -197,17 +197,79 @@ def verify(fichier, sig, key):
 def audit(fichier, show_all):
     """Affiche l'historique complet des opérations sur un document."""
     try:
-        from security.audit import show_audit
+        from security.audit import verify_audit_file, LOG_FILE
+        import json
+        import os
+
+        # Vérification de l'intégrité du journal global
+        click.echo("\n  Vérification de l'intégrité du journal : ", nl=False)
+
+        integrity_ok = verify_audit_file()
+
+        if integrity_ok:
+            click.secho("VALIDE", fg="green")
+        else:
+            click.secho(
+                "CORROMPU — contenu affiché à titre informatif",
+                fg="red",
+                bold=True
+            )
+
+        # Lecture des entrées concernant le document demandé
+        target = os.path.normcase(os.path.abspath(fichier))
+        entries = []
+
+        with open(LOG_FILE, "r", encoding="utf-8") as f:
+            for line in f:
+                if not line.strip():
+                    continue
+
+                entry = json.loads(line)
+                document = entry.get("document")
+
+                if not document:
+                    continue
+
+                logged_path = os.path.normcase(
+                    os.path.abspath(document)
+                )
+
+                if logged_path == target:
+                    entries.append(entry)
+
+        # Affichage de l'historique du document
         click.echo(f"\n  Audit trail pour : {fichier}\n")
-        show_audit(fichier, show_all=show_all)
+
+        if not entries:
+            click.secho(
+                "  Aucun historique trouvé pour ce fichier.",
+                fg="yellow"
+            )
+        else:
+            if not show_all:
+                entries = entries[-10:]
+
+            for entry in entries:
+                date = entry.get("timestamp", "Date inconnue")
+                action = entry.get("action", "ACTION")
+                user = entry.get("user", "système")
+                result = entry.get("result")
+
+                click.echo(
+                    f"  [{date}] {user} a exécuté : "
+                    f"{action.upper()}"
+                    + (f" | Résultat : {result}" if result else "")
+                )
+
     except ImportError as e:
         _module_missing(str(e))
     except FileNotFoundError:
-        click.secho("  Aucun historique trouvé pour ce fichier.", fg="yellow")
+        click.secho(
+            "  Aucun historique d'audit trouvé.",
+            fg="yellow"
+        )
     except Exception as e:
         _error(f"Lecture de l'audit trail échouée : {e}")
-
-
 # ─────────────────────────────────────────────
 #  Helpers internes (affichage d'erreurs)
 # ─────────────────────────────────────────────
