@@ -30,7 +30,7 @@ def cli():
 
 
 # ─────────────────────────────────────────────
-#  Commande 1 : generate-keys  (Personne 1)
+#  Commande 1 : generate-keys  
 # ─────────────────────────────────────────────
 
 @cli.command("generate-keys")
@@ -62,7 +62,7 @@ def generate_keys(algo, out):
 
 
 # ─────────────────────────────────────────────
-#  Commande 2 : sign  (Personne 1 + 2 + 3)
+#  Commande 2 : sign  
 # ─────────────────────────────────────────────
 
 @cli.command("sign")
@@ -125,7 +125,7 @@ def sign(fichier, key, algo, tsa):
 
 
 # ─────────────────────────────────────────────
-#  Commande 3 : verify  (Personne 1 + 3)
+#  Commande 3 : verify  
 # ─────────────────────────────────────────────
 
 @cli.command("verify")
@@ -183,7 +183,7 @@ def verify(fichier, sig, key):
 
 
 # ─────────────────────────────────────────────
-#  Commande 4 : audit  (Personne 3)
+#  Commande 4 : audit  
 # ─────────────────────────────────────────────
 
 @cli.command("audit")
