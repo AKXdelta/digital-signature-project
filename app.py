@@ -30,7 +30,7 @@ def cli():
 
 
 # ─────────────────────────────────────────────
-#  Commande 1 : generate-keys  (Personne 1)
+#  Commande 1 : generate-keys  
 # ─────────────────────────────────────────────
 
 @cli.command("generate-keys")
@@ -62,7 +62,7 @@ def generate_keys(algo, out):
 
 
 # ─────────────────────────────────────────────
-#  Commande 2 : sign  (Personne 1 + 2 + 3)
+#  Commande 2 : sign  
 # ─────────────────────────────────────────────
 
 @cli.command("sign")
@@ -125,7 +125,7 @@ def sign(fichier, key, algo, tsa):
 
 
 # ─────────────────────────────────────────────
-#  Commande 3 : verify  (Personne 1 + 3)
+#  Commande 3 : verify  
 # ─────────────────────────────────────────────
 
 @cli.command("verify")
@@ -183,7 +183,7 @@ def verify(fichier, sig, key):
 
 
 # ─────────────────────────────────────────────
-#  Commande 4 : audit  (Personne 3)
+#  Commande 4 : audit  
 # ─────────────────────────────────────────────
 
 @cli.command("audit")
@@ -199,34 +199,75 @@ def audit(fichier, show_all):
     try:
         from security.audit import verify_audit_file, LOG_FILE
         import json
-        
-        click.echo(f"\n 🛡️ Vérification de l'intégrité du journal : ", nl=False)
-        if verify_audit_file():
-            click.secho("VALIDE (Chaîne de hashage intacte)", fg="green")
+        import os
+
+        # Vérification de l'intégrité du journal global
+        click.echo("\n  Vérification de l'intégrité du journal : ", nl=False)
+
+        integrity_ok = verify_audit_file()
+
+        if integrity_ok:
+            click.secho("VALIDE", fg="green")
         else:
-            click.secho("CORROMPU", fg="red")
-            
-        click.echo(f"📄 Entrées de l'Audit Trail global :\n")
-        
+            click.secho(
+                "CORROMPU — contenu affiché à titre informatif",
+                fg="red",
+                bold=True
+            )
+
+        # Lecture des entrées concernant le document demandé
+        target = os.path.normcase(os.path.abspath(fichier))
+        entries = []
+
         with open(LOG_FILE, "r", encoding="utf-8") as f:
             for line in f:
                 if not line.strip():
                     continue
-                entry = json.loads(line.strip())
-                
+
+                entry = json.loads(line)
+                document = entry.get("document")
+
+                if not document:
+                    continue
+
+                logged_path = os.path.normcase(
+                    os.path.abspath(document)
+                )
+
+                if logged_path == target:
+                    entries.append(entry)
+
+        # Affichage de l'historique du document
+        click.echo(f"\n  Audit trail pour : {fichier}\n")
+
+        if not entries:
+            click.secho(
+                "  Aucun historique trouvé pour ce fichier.",
+                fg="yellow"
+            )
+        else:
+            if not show_all:
+                entries = entries[-10:]
+
+            for entry in entries:
                 date = entry.get("timestamp", "Date inconnue")
                 action = entry.get("action", "ACTION")
                 user = entry.get("user", "système")
-                
-                # MODIFICATION ICI : On utilise la clé "document" qui existe dans le JSON
-                doc = entry.get("document", "Document inconnu")
-                
-                click.echo(f"  [{date}] {user} a exécuté : {action.upper()} sur {doc}")
-                    
+                result = entry.get("result")
+
+                click.echo(
+                    f"  [{date}] {user} a exécuté : "
+                    f"{action.upper()}"
+                    + (f" | Résultat : {result}" if result else "")
+                )
+
     except ImportError as e:
         _module_missing(str(e))
     except FileNotFoundError:
-        click.secho(" ⚠️ Aucun historique d'audit trouvé (le fichier est vide).", fg="yellow")
+        click.secho(
+            "  Aucun historique d'audit trouvé.",
+            fg="yellow"
+        )
     except Exception as e:
         _error(f"Lecture de l'audit trail échouée : {e}")
 # ─────────────────────────────────────────────
